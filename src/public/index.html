@@ -272,6 +272,7 @@ function showPlatformHint() {
 async function loadKeys() {
   keys = await api('/api/keys')
   renderKeys()
+  renderModels()
 }
 
 function renderKeys() {
