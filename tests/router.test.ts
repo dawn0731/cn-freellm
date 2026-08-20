@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
 import { Db, beijingDate } from '../src/db.js'
 import { RateKeeper } from '../src/ratelimit.js'
-import { candidateScope, catalogMatches, parseRequestedModel, resolveCandidates } from '../src/router.js'
+import { candidateScope, catalogMatches, parseRequestedModel, recordLatency, resolveCandidates } from '../src/router.js'
 
 const encKey = crypto.randomBytes(32).toString('hex')
 
@@ -57,6 +57,25 @@ test('resolveCandidates 未知模型 matchesExist=false（区分 404 与 503）'
   const { candidates, matchesExist } = resolveCandidates('gpt-4o', db.listKeys(), new RateKeeper(), db)
   assert.equal(matchesExist, false)
   assert.equal(candidates.length, 0)
+})
+
+test('fast 策略叠加近期延迟：慢平台降权排序', () => {
+  const db = makeDb()
+  const keeper = new RateKeeper()
+  db.addKey('zhipu', 'sk-zhipu-key-000000', null)
+  db.addKey('modelscope', 'sk-ms-key-000000', null)
+
+  // 两个平台都有 large 档免费模型：zhipu/glm-4.7-flash 与 modelscope/ZhipuAI/GLM-4.5
+  // 记录 modelscope 持续慢（3000ms）、zhipu 快（300ms）后，fast 策略应优先 zhipu
+  for (let i = 0; i < 10; i++) {
+    recordLatency('modelscope', 'ZhipuAI/GLM-4.5', 3000)
+    recordLatency('zhipu', 'glm-4.7-flash', 300)
+  }
+  const fast = resolveCandidates('auto:fast', db.listKeys(), keeper, db).candidates
+  const zhipuIdx = fast.findIndex(c => c.platform.id === 'zhipu' && c.model.id === 'glm-4.7-flash')
+  const msIdx = fast.findIndex(c => c.platform.id === 'modelscope' && c.model.id === 'ZhipuAI/GLM-4.5')
+  assert.ok(zhipuIdx >= 0 && msIdx >= 0)
+  assert.ok(zhipuIdx < msIdx, `zhipu(${zhipuIdx}) 应排在 modelscope(${msIdx}) 之前`)
 })
 
 test('db 密钥增删改查与去重', () => {

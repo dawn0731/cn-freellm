@@ -3,7 +3,7 @@ import type { Config } from '../env.js'
 import type { Db } from '../db.js'
 import { beijingDate } from '../db.js'
 import type { RateKeeper } from '../ratelimit.js'
-import { candidateScope, recordResult, resolveCandidates } from '../router.js'
+import { candidateScope, recordLatency, recordResult, resolveCandidates } from '../router.js'
 import { callUpstream } from '../upstream.js'
 
 export interface ChatDeps {
@@ -152,6 +152,7 @@ export function chatRouter(deps: ChatDeps): Router {
         const json = result.json as { usage?: { prompt_tokens?: number; completion_tokens?: number } }
         const usage = json?.usage
         recordResult(cand.platform.id, cand.model.id, true)
+        recordLatency(cand.platform.id, cand.model.id, latency)
         if (cand.platform.dailyBudget) db.bumpDaily(cand.key.id, cand.platform.id, beijingDate())
         db.setKeyStatus(cand.key.id, 'ok')
         db.logUsage({
@@ -188,6 +189,7 @@ export function chatRouter(deps: ChatDeps): Router {
         continue
       }
       recordResult(cand.platform.id, cand.model.id, outcome.ok)
+      if (outcome.ok) recordLatency(cand.platform.id, cand.model.id, Date.now() - started)
       if (outcome.sentAny && cand.platform.dailyBudget) db.bumpDaily(cand.key.id, cand.platform.id, beijingDate())
       db.logUsage({
         keyId: cand.key.id,

@@ -15,6 +15,9 @@ export interface Candidate {
 // 平台×模型的近期成功率（带先验，避免新模型被一次失败打死）
 const reliability = new Map<string, { ok: number; total: number }>()
 
+// 平台×模型的近期延迟 EWMA（毫秒），供 fast 策略避开慢平台
+const latencyEwma = new Map<string, number>()
+
 export function recordResult(platformId: string, modelId: string, ok: boolean): void {
   const k = `${platformId}|${modelId}`
   const cur = reliability.get(k) ?? { ok: 2, total: 4 }
@@ -25,6 +28,16 @@ export function getReliability(platformId: string, modelId: string): number {
   const cur = reliability.get(`${platformId}|${modelId}`)
   if (!cur) return 0.5
   return Math.min(1, Math.max(0, cur.ok / cur.total))
+}
+
+export function recordLatency(platformId: string, modelId: string, ms: number): void {
+  const k = `${platformId}|${modelId}`
+  const cur = latencyEwma.get(k)
+  latencyEwma.set(k, cur === undefined ? ms : cur * 0.7 + ms * 0.3)
+}
+
+export function getLatency(platformId: string, modelId: string): number {
+  return latencyEwma.get(`${platformId}|${modelId}`) ?? 1500
 }
 
 export interface ParsedRequest {
@@ -65,6 +78,10 @@ function scoreCandidate(platform: PlatformDef, model: ModelDef, strategy: Strate
     const used = db.dailyCount(keyId, platform.id, beijingDate())
     const remaining = Math.max(0, 1 - used / platform.dailyBudget)
     score *= 0.2 + 0.8 * remaining
+  }
+  // fast 策略叠加近期延迟：500ms 以内不扣分，之后线性降权（2000ms 得 1/4）
+  if (strategy === 'fast') {
+    score *= Math.min(1, 500 / Math.max(500, getLatency(platform.id, model.id)))
   }
   return score
 }
