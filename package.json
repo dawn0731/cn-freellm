@@ -1,0 +1,28 @@
+{
+  "name": "cn-freellm",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "国内免费大模型聚合网关：智谱 / 硅基流动 / 魔搭 / 百度千帆 / 讯飞 / 混元 / 百炼 / 方舟 / Kimi / DeepSeek / Gitee AI，统一为一个 OpenAI 兼容端点",
+  "engines": {
+    "node": ">=20.18.0"
+  },
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json && node scripts/copy-public.mjs",
+    "start": "node dist/index.js",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "node --import tsx --test tests/crypto.test.ts tests/catalog.test.ts tests/router.test.ts"
+  },
+  "dependencies": {
+    "better-sqlite3": "^11.10.0",
+    "express": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/express": "^5.0.2",
+    "@types/node": "^22.15.0",
+    "tsx": "^4.19.4",
+    "typescript": "^5.8.3"
+  }
+}

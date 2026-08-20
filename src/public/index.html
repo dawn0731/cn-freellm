@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>cn-freellm · 国内免费大模型聚合网关</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #ffffff; --border: #e3e6ea;
+    --text: #1c2128; --muted: #6b7480; --accent: #2563eb;
+    --accent-soft: #eff4ff; --ok: #16a34a; --warn: #d97706; --bad: #dc2626;
+    --radius: 12px; --mono: ui-monospace, "Cascadia Code", Consolas, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.6;
+  }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 24px 20px 60px; }
+  header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 12px; }
+  .logo { font-size: 20px; font-weight: 700; }
+  .logo span { color: var(--accent); }
+  .logo small { font-size: 12px; color: var(--muted); font-weight: 400; margin-left: 8px; }
+  .keybar { display: flex; gap: 8px; align-items: center; }
+  .keybar code {
+    font-family: var(--mono); font-size: 12px; background: var(--card); border: 1px solid var(--border);
+    padding: 5px 10px; border-radius: 8px; cursor: pointer; user-select: all;
+  }
+  .keybar code:hover { border-color: var(--accent); }
+  .tabs { display: flex; gap: 6px; margin-bottom: 18px; background: var(--card); padding: 5px; border-radius: var(--radius); border: 1px solid var(--border); width: fit-content; }
+  .tabs button {
+    border: 0; background: transparent; padding: 8px 18px; border-radius: 8px;
+    font-size: 14px; cursor: pointer; color: var(--muted); font-family: inherit;
+  }
+  .tabs button.active { background: var(--accent); color: #fff; font-weight: 500; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
+  .card h3 { font-size: 15px; margin-bottom: 12px; }
+  .hint { color: var(--muted); font-size: 12.5px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label { font-size: 12px; color: var(--muted); }
+  input, select {
+    font-family: inherit; font-size: 14px; padding: 8px 10px; border: 1px solid var(--border);
+    border-radius: 8px; background: #fff; color: var(--text); outline: none; min-width: 180px;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+  button.primary {
+    background: var(--accent); color: #fff; border: 0; padding: 9px 18px; border-radius: 8px;
+    font-size: 14px; cursor: pointer; font-family: inherit;
+  }
+  button.primary:hover { opacity: .9; }
+  button.ghost {
+    background: transparent; color: var(--muted); border: 1px solid var(--border);
+    padding: 5px 12px; border-radius: 7px; font-size: 12.5px; cursor: pointer; font-family: inherit;
+  }
+  button.ghost:hover { border-color: var(--accent); color: var(--accent); }
+  button.ghost.danger:hover { border-color: var(--bad); color: var(--bad); }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12.5px; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  .badge { display: inline-block; font-size: 11.5px; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .badge.free { background: #ecfdf3; color: var(--ok); }
+  .badge.trial { background: #fff7e8; color: var(--warn); }
+  .badge.tier { background: var(--accent-soft); color: var(--accent); }
+  .badge.ok { background: #ecfdf3; color: var(--ok); }
+  .badge.unknown { background: #f1f3f5; color: var(--muted); }
+  .badge.invalid { background: #fdecec; color: var(--bad); }
+  .mono { font-family: var(--mono); font-size: 12.5px; }
+  .muted { color: var(--muted); }
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .stat { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+  .stat .num { font-size: 22px; font-weight: 700; }
+  .stat .lbl { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: #1c2128; color: #fff; padding: 10px 20px; border-radius: 10px;
+    font-size: 13.5px; opacity: 0; transition: opacity .25s; pointer-events: none; max-width: 80vw;
+  }
+  .toast.show { opacity: 1; }
+  .login { max-width: 460px; margin: 12vh auto 0; }
+  .login h2 { font-size: 18px; margin-bottom: 6px; }
+  .link { color: var(--accent); text-decoration: none; }
+  .empty { text-align: center; color: var(--muted); padding: 30px 0; }
+  .krow-actions { display: flex; gap: 6px; justify-content: flex-end; }
+  .switch { position: relative; width: 36px; height: 20px; background: #d5d9de; border-radius: 999px; border: 0; cursor: pointer; transition: background .2s; }
+  .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; background: #fff; border-radius: 50%; transition: left .2s; }
+  .switch.on { background: var(--ok); }
+  .switch.on::after { left: 18px; }
+  .filterbar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .filterbar select { min-width: 140px; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  pre.example { background: #0f172a; color: #dbeafe; font-family: var(--mono); font-size: 12.5px; padding: 14px; border-radius: 10px; overflow-x: auto; line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">cn<span>-freellm</span><small>国内免费大模型聚合网关</small></div>
+    <div class="keybar" id="keybar" style="display:none">
+      <code id="gatewayKey" title="点击复制网关密钥"></code>
+      <button class="ghost" onclick="logout()">退出</button>
+    </div>
+  </header>
+
+  <div class="card login" id="loginView">
+    <h2>登录控制台</h2>
+    <p class="hint" style="margin-bottom:14px">请输入网关密钥（服务启动日志中打印，本机访问时会自动填入）</p>
+    <div class="row">
+      <input type="password" id="keyInput" placeholder="cn-sk-..." style="flex:1">
+      <button class="primary" onclick="login()">登录</button>
+    </div>
+  </div>
+
+  <div id="mainView" style="display:none">
+    <div class="tabs">
+      <button class="active" data-tab="keys" onclick="switchTab('keys')">密钥管理</button>
+      <button data-tab="models" onclick="switchTab('models')">模型目录</button>
+      <button data-tab="stats" onclick="switchTab('stats')">用量统计</button>
+      <button data-tab="usage2" onclick="switchTab('usage2')">接入示例</button>
+    </div>
+
+    <div id="tab-keys">
+      <div class="card">
+        <h3>添加平台密钥</h3>
+        <div class="row">
+          <div class="field">
+            <label>平台</label>
+            <select id="platformSelect"></select>
+          </div>
+          <div class="field">
+            <label>API Key</label>
+            <input type="password" id="keyAdd" placeholder="粘贴平台密钥" style="min-width:280px">
+          </div>
+          <div class="field">
+            <label>备注（可选）</label>
+            <input type="text" id="labelAdd" placeholder="如：主力账号">
+          </div>
+          <button class="primary" onclick="addKey()">添加</button>
+        </div>
+        <p class="hint" id="platformHint" style="margin-top:10px"></p>
+        <p class="hint" style="margin-top:6px">获取入口：<a id="keyUrl" class="link" target="_blank" rel="noopener"></a></p>
+      </div>
+      <div class="card">
+        <h3>已配置密钥</h3>
+        <div id="keysTable"></div>
+      </div>
+    </div>
+
+    <div id="tab-models" style="display:none">
+      <div class="card">
+        <div class="filterbar">
+          <select id="filterPlatform" onchange="renderModels()"></select>
+          <select id="filterFree" onchange="renderModels()">
+            <option value="">全部额度类型</option>
+            <option value="always">长期免费</option>
+            <option value="trial">体验额度</option>
+          </select>
+        </div>
+        <div id="modelsTable"></div>
+      </div>
+    </div>
+
+    <div id="tab-stats" style="display:none">
+      <div class="stat-grid" id="statCards"></div>
+      <div class="card">
+        <h3>平台分布</h3>
+        <div id="platformStats"></div>
+      </div>
+      <div class="card">
+        <h3>最近失败记录</h3>
+        <div id="errorStats"></div>
+      </div>
+    </div>
+
+    <div id="tab-usage2" style="display:none">
+      <div class="card">
+        <h3>OpenAI 兼容接入</h3>
+        <p class="hint" style="margin-bottom:10px">任何 OpenAI SDK / 客户端都可以直接使用：</p>
+        <pre class="example" id="pyExample"></pre>
+        <p class="hint" style="margin:12px 0 10px">curl：</p>
+        <pre class="example" id="curlExample"></pre>
+        <p class="hint" style="margin-top:12px">model 支持：<code class="mono">auto</code>（均衡）/ <code class="mono">auto:smart</code>（优先大模型）/ <code class="mono">auto:fast</code>（优先低延迟）/ 精确模型 ID / <code class="mono">平台/模型ID</code>（指定平台）</p>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+let gwKey = localStorage.getItem('cn_freellm_key') || ''
+let platforms = []
+let keys = []
+
+const $ = id => document.getElementById(id)
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const fmt = n => Number(n ?? 0).toLocaleString('zh-CN')
+
+function toast(msg, ok = true) {
+  const t = $('toast')
+  t.textContent = msg
+  t.style.background = ok ? '#1c2128' : '#dc2626'
+  t.classList.add('show')
+  setTimeout(() => t.classList.remove('show'), 2600)
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    ...opts,
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + gwKey, ...(opts.headers || {}) },
+  })
+  const body = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(body.error?.message || ('HTTP ' + res.status))
+  return body
+}
+
+async function login() {
+  const v = $('keyInput').value.trim()
+  if (!v) return
+  gwKey = v
+  try {
+    await api('/api/platforms')
+    localStorage.setItem('cn_freellm_key', gwKey)
+    enter()
+  } catch (e) {
+    toast('密钥无效：' + e.message, false)
+  }
+}
+
+function logout() {
+  localStorage.removeItem('cn_freellm_key')
+  location.reload()
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name))
+  for (const t of ['keys', 'models', 'stats', 'usage2']) $('tab-' + t).style.display = t === name ? '' : 'none'
+  if (name === 'stats') loadStats()
+}
+
+async function enter() {
+  $('loginView').style.display = 'none'
+  $('mainView').style.display = ''
+  $('keybar').style.display = ''
+  $('gatewayKey').textContent = gwKey.slice(0, 12) + '...' + gwKey.slice(-4)
+  await Promise.all([loadPlatforms(), loadKeys()])
+  renderExample()
+}
+
+async function loadPlatforms() {
+  platforms = await api('/api/platforms')
+  const sel = $('platformSelect')
+  sel.innerHTML = platforms.map(p =>
+    `<option value="${esc(p.id)}">${esc(p.name)}${p.free === 'always' ? '（长期免费）' : '（体验额度）'}</option>`
+  ).join('')
+  const fp = $('filterPlatform')
+  fp.innerHTML = '<option value="">全部平台</option>' + platforms.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')
+  sel.onchange = showPlatformHint
+  showPlatformHint()
+  renderModels()
+}
+
+function showPlatformHint() {
+  const p = platforms.find(x => x.id === $('platformSelect').value)
+  if (!p) return
+  $('platformHint').textContent = p.keyHint || ''
+  const a = $('keyUrl')
+  a.href = p.keyUrl
+  a.textContent = p.keyUrl
+}
+
+async function loadKeys() {
+  keys = await api('/api/keys')
+  renderKeys()
+}
+
+function renderKeys() {
+  if (keys.length === 0) {
+    $('keysTable').innerHTML = '<div class="empty">还没有密钥。建议先添加智谱（GLM-4.7-Flash 完全免费）或硅基流动（小模型永久免费）。</div>'
+    return
+  }
+  const statusBadge = s => s === 'ok' ? '<span class="badge ok">正常</span>'
+    : s === 'invalid' ? '<span class="badge invalid">无效</span>'
+    : '<span class="badge unknown">未验证</span>'
+  $('keysTable').innerHTML = `<table>
+    <tr><th>平台</th><th>备注</th><th>状态</th><th>添加时间</th><th style="text-align:right">操作</th></tr>
+    ${keys.map(k => `<tr>
+      <td><b>${esc(k.platformName)}</b><div class="hint mono">#${k.id}</div></td>
+      <td>${esc(k.label || '-')}</td>
+      <td>${statusBadge(k.status)}</td>
+      <td class="muted">${esc(k.createdAt)}</td>
+      <td><div class="krow-actions">
+        <button class="switch ${k.enabled ? 'on' : ''}" title="启用/停用" onclick="toggleKey(${k.id})"></button>
+        <button class="ghost" onclick="validateKey(${k.id})">验证</button>
+        <button class="ghost danger" onclick="deleteKey(${k.id})">删除</button>
+      </div></td>
+    </tr>`).join('')}
+  </table>`
+}
+
+async function addKey() {
+  const platform = $('platformSelect').value
+  const key = $('keyAdd').value.trim()
+  const label = $('labelAdd').value.trim()
+  if (!key) return toast('请填写密钥', false)
+  try {
+    const r = await api('/api/keys', { method: 'POST', body: JSON.stringify({ platform, key, label }) })
+    if (r.duplicate) toast('该密钥已存在，未重复添加')
+    else toast('已添加')
+    $('keyAdd').value = ''
+    $('labelAdd').value = ''
+    loadKeys()
+  } catch (e) {
+    toast(e.message, false)
+  }
+}
+
+async function toggleKey(id) {
+  try { await api(`/api/keys/${id}/toggle`, { method: 'POST' }); loadKeys() } catch (e) { toast(e.message, false) }
+}
+
+async function deleteKey(id) {
+  if (!confirm('确定删除该密钥？')) return
+  try { await api(`/api/keys/${id}`, { method: 'DELETE' }); toast('已删除'); loadKeys() } catch (e) { toast(e.message, false) }
+}
+
+async function validateKey(id) {
+  toast('验证中（向平台发送 1 token 请求）...')
+  try {
+    const r = await api(`/api/keys/${id}/validate`, { method: 'POST' })
+    toast(r.ok ? `密钥有效（${r.model}）` : `验证失败：${r.message || r.status}`, r.ok)
+    loadKeys()
+  } catch (e) { toast(e.message, false) }
+}
+
+function renderModels() {
+  const pf = $('filterPlatform').value
+  const ff = $('filterFree').value
+  const configured = new Set(keys.filter(k => k.enabled).map(k => k.platform))
+  let rows = ''
+  for (const p of platforms) {
+    if (pf && p.id !== pf) continue
+    const models = p.models.filter(m => !ff || m.free === ff)
+    if (models.length === 0) continue
+    const hasKey = configured.has(p.id)
+    rows += `<tr><td rowspan="${models.length}"><b>${esc(p.name)}</b><div class="hint">${hasKey ? '✓ 已配置' : '未配置'}${p.dailyBudget ? ` · 每日 ${p.dailyBudget} 次` : ''}</div></td>` +
+      models.map((m, i) => `${i > 0 ? '<tr>' : ''}
+        <td class="mono">${esc(m.id)}</td>
+        <td>${esc(m.name)}</td>
+        <td><span class="badge tier">${{frontier:'旗舰',large:'大杯',medium:'中杯',small:'小杯'}[m.tier]}</span></td>
+        <td class="muted">${fmt(m.ctx / 1000)}K</td>
+        <td>${m.free === 'always' ? '<span class="badge free">长期免费</span>' : '<span class="badge trial">体验额度</span>'}</td>
+        <td class="hint">${esc(m.note || '')}</td>
+      </tr>`).join('')
+  }
+  $('modelsTable').innerHTML = rows
+    ? `<table><tr><th>平台</th><th>模型 ID</th><th>名称</th><th>档位</th><th>上下文</th><th>额度</th><th>备注</th></tr>${rows}</table>`
+    : '<div class="empty">没有匹配的模型</div>'
+}
+
+async function loadStats() {
+  try {
+    const s = await api('/api/stats?days=1')
+    const t = s.total
+    const rate = t.requests ? Math.round((t.ok / t.requests) * 100) : 0
+    $('statCards').innerHTML = `
+      <div class="stat"><div class="num">${fmt(t.requests)}</div><div class="lbl">近 24h 请求</div></div>
+      <div class="stat"><div class="num">${rate}%</div><div class="lbl">成功率</div></div>
+      <div class="stat"><div class="num">${fmt(t.prompt_tokens)}</div><div class="lbl">输入 tokens</div></div>
+      <div class="stat"><div class="num">${fmt(t.completion_tokens)}</div><div class="lbl">输出 tokens</div></div>
+      <div class="stat"><div class="num">${Math.round(t.avg_latency)}ms</div><div class="lbl">平均延迟</div></div>`
+    $('platformStats').innerHTML = s.byPlatform.length
+      ? `<table><tr><th>平台</th><th>请求</th><th>成功</th><th>tokens</th><th>平均延迟</th></tr>
+        ${s.byPlatform.map(p => `<tr><td><b>${esc(platformName(p.platform))}</b></td><td>${fmt(p.requests)}</td><td>${fmt(p.ok)}</td><td>${fmt(p.tokens)}</td><td>${Math.round(p.avg_latency)}ms</td></tr>`).join('')}</table>`
+      : '<div class="empty">暂无数据</div>'
+    $('errorStats').innerHTML = s.recentErrors.length
+      ? `<table><tr><th>时间</th><th>平台/模型</th><th>状态码</th><th>错误</th></tr>
+        ${s.recentErrors.map(e => `<tr><td class="muted">${esc(e.ts)}</td><td class="mono">${esc(e.platform)}/${esc(e.model)}</td><td>${e.status_code ?? '-'}</td><td class="hint">${esc((e.error || '').slice(0, 120))}</td></tr>`).join('')}</table>`
+      : '<div class="empty">没有失败记录</div>'
+  } catch (e) { toast(e.message, false) }
+}
+
+function platformName(id) {
+  return (platforms.find(p => p.id === id) || {}).name || id
+}
+
+function renderExample() {
+  const base = location.origin + '/v1'
+  $('pyExample').textContent =
+`from openai import OpenAI
+
+client = OpenAI(
+    api_key="${gwKey}",
+    base_url="${base}",
+)
+resp = client.chat.completions.create(
+    model="auto",
+    messages=[{"role": "user", "content": "你好"}],
+)
+print(resp.choices[0].message.content)`
+  $('curlExample').textContent =
+`curl ${base}/chat/completions \\
+  -H "Authorization: Bearer ${gwKey}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model":"auto","messages":[{"role":"user","content":"你好"}]}'`
+}
+
+$('gatewayKey').onclick = () => {
+  navigator.clipboard.writeText(gwKey).then(() => toast('网关密钥已复制'))
+}
+
+async function boot() {
+  if (!gwKey) {
+    try {
+      const r = await fetch('/api/gateway-key').then(x => x.json())
+      if (r.gatewayKey) {
+        gwKey = r.gatewayKey
+        $('keyInput').value = gwKey
+        localStorage.setItem('cn_freellm_key', gwKey)
+      }
+    } catch {}
+  }
+  if (gwKey) {
+    try {
+      await api('/api/platforms')
+      enter()
+      return
+    } catch {
+      gwKey = ''
+      localStorage.removeItem('cn_freellm_key')
+    }
+  }
+  $('keyInput').addEventListener('keydown', e => { if (e.key === 'Enter') login() })
+}
+boot()
+</script>
+</body>
+</html>
